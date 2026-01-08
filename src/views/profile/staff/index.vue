@@ -600,6 +600,7 @@ const handleResign = async (row?: StaffForm) => {
     const resignData = {
       proStaffId: row?.proStaffId, // 主键ID
       idCardNumber: row?.idCardNumber, // 身份证号
+      phonenumber: row?.phonenumber, //手机号码
       dimissionDate: new Date().toISOString().split('T')[0] // 离职日期设为当前时间
     };
 
@@ -630,6 +631,7 @@ const handleRescindResign = async (row?: StaffForm) => {
     const rescindData = {
       proStaffId: row?.proStaffId, // 主键ID
       idCardNumber: row?.idCardNumber, // 身份证号
+      phonenumber: row?.phonenumber, //手机号码
       deptId: row?.deptId, //部门Id
       hireDate: new Date().toISOString().split('T')[0] // 入职日期设为当前时间
     };

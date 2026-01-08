@@ -15,6 +15,11 @@
                 <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
               </el-select>
             </el-form-item>
+            <el-form-item label="部门类型" prop="category">
+              <el-select v-model="queryParams.category" placeholder="请选择部门类型" clearable>
+                <el-option v-for="dict in dept_category_list" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
             <el-form-item>
               <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
               <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -48,6 +53,11 @@
       >
         <el-table-column prop="deptName" label="部门名称" width="260"></el-table-column>
         <el-table-column prop="deptNumber" align="center" label="部门号" width="120"></el-table-column>
+        <el-table-column label="类型" align="center" prop="category" width="120">
+          <template #default="scope">
+            <dict-tag :options="dept_category_list" :value="scope.row.category" />
+          </template>
+        </el-table-column>
         <el-table-column prop="deptCategory" align="center" label="类别编码" width="200"></el-table-column>
         <el-table-column prop="orderNum" align="center" label="排序" width="200"></el-table-column>
         <el-table-column prop="status" align="center" label="状态" width="100">
@@ -105,6 +115,13 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
+            <el-form-item label="部门类型" prop="category">
+              <el-radio-group v-model="form.category">
+                <el-radio v-for="dict in dept_category_list" :key="dict.value" :value="dict.value">{{ dict.label }}</el-radio>
+              </el-radio-group>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
             <el-form-item label="类别编码" prop="deptCategory">
               <el-input v-model="form.deptCategory" placeholder="请输入类别编码" />
             </el-form-item>
@@ -117,7 +134,7 @@
           <el-col :span="12">
             <el-form-item label="负责人" prop="leader">
               <el-select v-model="form.leader" placeholder="请选择负责人">
-                <el-option v-for="item in deptUserList" :key="item.userId" :label="item.userName" :value="item.userId" />
+                <el-option v-for="item in deptUserList" :key="item.userId" :label="item.nickName" :value="item.userId" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -154,7 +171,7 @@
 import { listDept, getDept, delDept, addDept, updateDept, listDeptExcludeChild, archiveDept } from '@/api/system/dept';
 import { DeptForm, DeptQuery, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
-import { listUserByDeptId } from '@/api/system/user';
+import { listUserByDeptId, listUser } from '@/api/system/user';
 
 interface DeptOptionsType {
   deptId: number | string;
@@ -164,7 +181,7 @@ interface DeptOptionsType {
 }
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
+const { sys_normal_disable, dept_category_list } = toRefs<any>(proxy?.useDict('sys_normal_disable', 'dept_category_list'));
 
 const deptList = ref<DeptVO[]>([]);
 const loading = ref(true);
@@ -187,6 +204,7 @@ const initFormData: DeptForm = {
   parentId: undefined,
   deptName: undefined,
   deptNumber: undefined,
+  category: undefined,
   deptCategory: undefined,
   orderNum: 0,
   leader: undefined,
@@ -198,9 +216,10 @@ const initData: PageData<DeptForm, DeptQuery> = {
   form: { ...initFormData },
   queryParams: {
     pageNum: 1,
-    pageSize: 10,
+    pageSize: 1000,
     deptName: undefined,
     deptNumber: undefined,
+    category: undefined,
     deptCategory: undefined,
     status: undefined
   },
@@ -244,6 +263,7 @@ const cancel = () => {
 const reset = () => {
   form.value = { ...initFormData };
   deptFormRef.value?.resetFields();
+  deptUserList.value = [];
 };
 
 /** 搜索按钮操作 */
@@ -271,7 +291,9 @@ const toggleExpandAll = (data: DeptVO[], status: boolean) => {
 
 /** 新增按钮操作 */
 const handleAdd = async (row?: DeptVO) => {
-  reset();
+  reset(); // 这里已清空 deptUserList
+  // 加载所有用户（用于负责人选择）
+  getDeptAllUser(row.deptId);
   const res = await listDept();
   const data = proxy?.handleTree<DeptOptionsType>(res.data, 'deptId');
   if (data) {
